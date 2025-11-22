@@ -13,6 +13,7 @@
 
 using std::function, std::pair, std::vector;
 
+/// @tparam T  type of param vector in lambda workers
 template<typename T>
 class ThreadPool {
     std::queue<pair<function<void(vector<T>)>, vector<T> > > task_queue_{};
@@ -23,22 +24,32 @@ class ThreadPool {
 
     const int thread_number_{};
 
+    /// Function runs the pool
     void run();
 
+    /// Function clear task queue
     void clear_queue();
 
 public:
+    /// Class constructor
+    /// @param thread_number number of threads in the pool
     explicit ThreadPool(int thread_number);
 
-    void add_task(function<void(vector<T>)>, vector<T>);
+    /// Function add a task to a queue
+    /// @param f task, lambda function run in worker
+    /// @param v vector of data used in function
+    void add_task(function<void(vector<T>)> f, vector<T> v);
 
+    /// Function stops the pool by clearing queue
     void stop_pool();
 
+    /// Function terminates the pool.\n
+    /// The pool won't be usable
     void terminate_pool();
 
+    /// Class destructor
     ~ThreadPool();
 };
-
 
 template<typename T>
 ThreadPool<T>::ThreadPool(const int thread_number) : thread_number_(thread_number) {
@@ -51,7 +62,7 @@ void ThreadPool<T>::run() {
         thread_pool_.emplace_back([this] {
                 while (true) {
                     std::unique_lock<std::mutex> ul{queue_mtx_};
-                    cv.wait(ul, [this] { return  terminate_.load() || !task_queue_.empty(); });
+                    cv.wait(ul, [this] { return terminate_.load() || !task_queue_.empty(); });
 
                     if (terminate_.load() && task_queue_.empty())
                         break;
